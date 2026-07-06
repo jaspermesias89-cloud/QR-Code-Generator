@@ -280,6 +280,19 @@
   .qr-meta strong { color: var(--text); font-weight: 500; }
   .qr-meta.hidden { display: none; }
 
+  /* Centered content text under the QR */
+  .qr-text {
+    width: 100%;
+    text-align: center;
+    color: var(--text);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    white-space: pre-line;
+    word-break: break-word;
+  }
+  .qr-text .qr-text-name { font-weight: 600; font-size: 1.05rem; }
+  .qr-text.hidden { display: none; }
+
   /* History */
   .history-list {
     display: flex;
@@ -374,6 +387,82 @@
     color: var(--accent2);
   }
 
+  /* Validation */
+  .field-error {
+    font-size: 0.72rem;
+    color: var(--danger);
+    margin-top: 4px;
+    display: none;
+  }
+  .field.invalid .field-error { display: block; }
+  .field.invalid input { border-color: var(--danger); }
+
+  /* Capacity meter */
+  .capacity-row { margin-top: 0.9rem; }
+  .capacity-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .capacity-bar {
+    height: 5px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 5px;
+  }
+  .capacity-fill {
+    height: 100%;
+    background: var(--success);
+    transition: width 0.15s, background 0.15s;
+    width: 0%;
+  }
+  .capacity-fill.warn { background: #e0b64a; }
+  .capacity-fill.over { background: var(--danger); }
+
+  /* Live toggle */
+  .live-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+    margin-top: 0.9rem;
+    margin-bottom: 0.4rem;
+  }
+  .live-toggle input { accent-color: var(--accent); cursor: pointer; }
+
+  /* Logo upload */
+  .logo-row { display: flex; align-items: center; gap: 10px; }
+  .logo-preview {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    background: var(--surface2);
+    border: 0.5px dashed var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .logo-preview img { width: 100%; height: 100%; object-fit: contain; }
+  .logo-actions { display: flex; gap: 6px; flex: 1; }
+  .btn-logo {
+    flex: 1;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    background: var(--surface2);
+    color: var(--text);
+    border: 0.5px solid var(--border2);
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .btn-logo:hover { border-color: var(--accent); }
+  .btn-logo-remove { flex: 0 0 auto; color: var(--danger); }
+  .btn-logo-remove.hidden { display: none; }
+
   /* Scrollbar */
   ::-webkit-scrollbar { width: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -397,127 +486,57 @@
     <div class="tabs">
       <button class="tab active" data-type="text">Text</button>
       <button class="tab" data-type="url">URL</button>
-      <button class="tab" data-type="email">Email</button>
-      <button class="tab" data-type="phone">Phone</button>
-      <button class="tab" data-type="sms">SMS</button>
-      <button class="tab" data-type="wifi">Wi-Fi</button>
-      <button class="tab" data-type="vcard">vCard</button>
     </div>
 
     <!-- Text -->
     <div id="form-text">
       <div class="field">
-        <label>Text or message</label>
-        <textarea id="txt-text" placeholder="Enter any text..."></textarea>
+        <label>Name</label>
+        <input type="text" id="txt-name" placeholder="Full name">
+      </div>
+      <div class="field">
+        <label>Time</label>
+        <input type="text" id="txt-time" placeholder="e.g. 01:30:25">
+      </div>
+      <div class="field">
+        <label>Category</label>
+        <input type="text" id="txt-category" placeholder="e.g. 21KM">
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <textarea id="txt-description" placeholder="Additional details..."></textarea>
       </div>
     </div>
 
     <!-- URL -->
     <div id="form-url" style="display:none">
-      <div class="field">
+      <div class="field" id="field-url">
         <label>URL</label>
         <input type="url" id="txt-url" placeholder="https://example.com">
-      </div>
-    </div>
-
-    <!-- Email -->
-    <div id="form-email" style="display:none">
-      <div class="field">
-        <label>Email address</label>
-        <input type="email" id="txt-email-to" placeholder="hello@example.com">
-      </div>
-      <div class="field">
-        <label>Subject (optional)</label>
-        <input type="text" id="txt-email-sub" placeholder="Subject line">
-      </div>
-      <div class="field">
-        <label>Body (optional)</label>
-        <textarea id="txt-email-body" placeholder="Message body..." style="min-height:56px"></textarea>
-      </div>
-    </div>
-
-    <!-- Phone -->
-    <div id="form-phone" style="display:none">
-      <div class="field">
-        <label>Phone number</label>
-        <input type="tel" id="txt-phone" placeholder="+1 (555) 000-0000">
-      </div>
-    </div>
-
-    <!-- SMS -->
-    <div id="form-sms" style="display:none">
-      <div class="field">
-        <label>Phone number</label>
-        <input type="tel" id="txt-sms-phone" placeholder="+1 (555) 000-0000">
-      </div>
-      <div class="field">
-        <label>Message (optional)</label>
-        <textarea id="txt-sms-msg" placeholder="Message..." style="min-height:56px"></textarea>
-      </div>
-    </div>
-
-    <!-- Wi-Fi -->
-    <div id="form-wifi" style="display:none">
-      <div class="field">
-        <label>Network name (SSID)</label>
-        <input type="text" id="txt-wifi-ssid" placeholder="MyNetwork">
-      </div>
-      <div class="field">
-        <label>Password</label>
-        <input type="text" id="txt-wifi-pass" placeholder="Password">
-      </div>
-      <div class="row">
-        <div class="field">
-          <label>Security</label>
-          <select id="sel-wifi-sec">
-            <option value="WPA">WPA/WPA2</option>
-            <option value="WEP">WEP</option>
-            <option value="nopass">None</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Hidden network</label>
-          <select id="sel-wifi-hidden">
-            <option value="false">No</option>
-            <option value="true">Yes</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <!-- vCard -->
-    <div id="form-vcard" style="display:none">
-      <div class="row">
-        <div class="field">
-          <label>First name</label>
-          <input type="text" id="vc-first" placeholder="Jane">
-        </div>
-        <div class="field">
-          <label>Last name</label>
-          <input type="text" id="vc-last" placeholder="Doe">
-        </div>
-      </div>
-      <div class="field">
-        <label>Phone</label>
-        <input type="tel" id="vc-phone" placeholder="+1 555 000 0000">
-      </div>
-      <div class="field">
-        <label>Email</label>
-        <input type="email" id="vc-email" placeholder="jane@example.com">
-      </div>
-      <div class="field">
-        <label>Organization</label>
-        <input type="text" id="vc-org" placeholder="Acme Corp">
-      </div>
-      <div class="field">
-        <label>Website</label>
-        <input type="url" id="vc-web" placeholder="https://example.com">
+        <div class="field-error">Enter a valid URL, e.g. https://example.com</div>
       </div>
     </div>
 
     <!-- Options -->
     <div style="margin-top: 1.2rem; padding-top: 1.2rem; border-top: 0.5px solid var(--border);">
       <div class="panel-title" style="margin-bottom:0.75rem">Style</div>
+
+      <div class="row">
+        <div class="field">
+          <label>Foreground</label>
+          <div class="color-wrap">
+            <input type="color" id="clr-fg" value="#000000">
+            <span class="color-hex" id="clr-fg-hex">#000000</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Background</label>
+          <div class="color-wrap">
+            <input type="color" id="clr-bg" value="#ffffff">
+            <span class="color-hex" id="clr-bg-hex">#ffffff</span>
+          </div>
+        </div>
+      </div>
 
       <div class="field">
         <label>Size: <span id="size-val">280</span>px</label>
@@ -534,9 +553,29 @@
           <button class="ec-btn" data-ec="Q">Q <span style="font-weight:400;opacity:.6">25%</span></button>
           <button class="ec-btn" data-ec="H">H <span style="font-weight:400;opacity:.6">30%</span></button>
         </div>
+        <div class="capacity-row">
+          <div class="capacity-label"><span>Capacity used</span><span id="capacity-text">0 / 2953 chars</span></div>
+          <div class="capacity-bar"><div class="capacity-fill" id="capacity-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Logo overlay (optional)</label>
+        <div class="logo-row">
+          <div class="logo-preview" id="logo-preview"><span style="font-size:0.62rem;color:var(--muted)">None</span></div>
+          <div class="logo-actions">
+            <label class="btn-logo" for="file-logo">Upload logo</label>
+            <button type="button" class="btn-logo btn-logo-remove hidden" id="btn-logo-remove">Remove</button>
+          </div>
+          <input type="file" id="file-logo" accept="image/*" style="display:none">
+        </div>
       </div>
     </div>
 
+    <label class="live-toggle">
+      <input type="checkbox" id="chk-live" checked>
+      Live preview (auto-generate as you type)
+    </label>
     <button class="btn-generate" id="btn-gen">Generate QR Code</button>
   </div>
 
@@ -555,6 +594,8 @@
         </div>
         <canvas id="qr-canvas" style="display:none"></canvas>
       </div>
+
+      <div class="qr-text hidden" id="qr-text"></div>
 
       <div class="dl-row">
         <button class="btn-dl hidden" id="btn-png">Download PNG</button>
@@ -587,6 +628,13 @@ let currentType = 'text';
 let currentEC = 'L';
 let history = JSON.parse(localStorage.getItem('qrHistory') || '[]');
 let lastQRData = null;
+let logoImg = null; // preloaded Image, or null
+const CAPACITY = { L: 2953, M: 2331, Q: 1663, H: 1273 }; // approx byte-mode max chars, version 40
+
+function debounce(fn, delay) {
+  let t;
+  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), delay); };
+}
 
 // ---- Tab switching ----
 document.querySelectorAll('.tab').forEach(btn => {
@@ -596,6 +644,8 @@ document.querySelectorAll('.tab').forEach(btn => {
     currentType = btn.dataset.type;
     document.querySelectorAll('[id^="form-"]').forEach(f => f.style.display = 'none');
     document.getElementById('form-' + currentType).style.display = '';
+    updateCapacity();
+    scheduleGenerate();
   });
 });
 
@@ -605,107 +655,160 @@ document.querySelectorAll('.ec-btn').forEach(btn => {
     document.querySelectorAll('.ec-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentEC = btn.dataset.ec;
+    updateCapacity();
+    scheduleGenerate();
   });
 });
 
 // ---- Color pickers ----
-// (removed — always black on white)
+const fgPicker = document.getElementById('clr-fg');
+const bgPicker = document.getElementById('clr-bg');
+fgPicker.addEventListener('input', () => {
+  document.getElementById('clr-fg-hex').textContent = fgPicker.value;
+  scheduleGenerate();
+});
+bgPicker.addEventListener('input', () => {
+  document.getElementById('clr-bg-hex').textContent = bgPicker.value;
+  scheduleGenerate();
+});
 
 // ---- Size slider ----
 const sizeSlider = document.getElementById('rng-size');
-sizeSlider.addEventListener('input', () => document.getElementById('size-val').textContent = sizeSlider.value);
+sizeSlider.addEventListener('input', () => {
+  document.getElementById('size-val').textContent = sizeSlider.value;
+  scheduleGenerate();
+});
+
+// ---- Logo overlay ----
+const fileLogo = document.getElementById('file-logo');
+const logoPreview = document.getElementById('logo-preview');
+const btnLogoRemove = document.getElementById('btn-logo-remove');
+fileLogo.addEventListener('change', () => {
+  const file = fileLogo.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      logoImg = img;
+      logoPreview.innerHTML = `<img src="${reader.result}" alt="logo">`;
+      btnLogoRemove.classList.remove('hidden');
+      scheduleGenerate();
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+btnLogoRemove.addEventListener('click', () => {
+  logoImg = null;
+  fileLogo.value = '';
+  logoPreview.innerHTML = '<span style="font-size:0.62rem;color:var(--muted)">None</span>';
+  btnLogoRemove.classList.add('hidden');
+  scheduleGenerate();
+});
+
+// ---- Capacity meter ----
+function updateCapacity() {
+  const content = buildContent();
+  const max = CAPACITY[currentEC];
+  const len = content.length;
+  const pct = Math.min(100, (len / max) * 100);
+  const fill = document.getElementById('capacity-fill');
+  fill.style.width = pct + '%';
+  fill.classList.remove('warn', 'over');
+  if (len > max) fill.classList.add('over');
+  else if (pct > 75) fill.classList.add('warn');
+  document.getElementById('capacity-text').textContent = `${len} / ${max} chars`;
+}
+
+// ---- Field validation ----
+const URL_RE = /^https?:\/\/[^\s]+\.[^\s]+$/i;
+
+function bindValidation(inputId, fieldId, re) {
+  const input = document.getElementById(inputId);
+  const field = document.getElementById(fieldId);
+  const check = () => {
+    const v = input.value.trim();
+    field.classList.toggle('invalid', v.length > 0 && !re.test(v));
+  };
+  input.addEventListener('input', check);
+  input.addEventListener('blur', check);
+}
+bindValidation('txt-url', 'field-url', URL_RE);
 
 // ---- Build QR content string ----
 function buildContent() {
   switch (currentType) {
-    case 'text': return document.getElementById('txt-text').value.trim();
+    case 'text': {
+      const name = document.getElementById('txt-name').value.trim();
+      const time = document.getElementById('txt-time').value.trim();
+      const category = document.getElementById('txt-category').value.trim();
+      const desc = document.getElementById('txt-description').value.trim();
+      const lines = [];
+      if (name) lines.push(name);
+      if (time || category) lines.push([time, category].filter(Boolean).join(' - '));
+      if (desc) lines.push(desc);
+      return lines.join('\n');
+    }
     case 'url': return document.getElementById('txt-url').value.trim();
-    case 'email': {
-      const to = document.getElementById('txt-email-to').value.trim();
-      const sub = document.getElementById('txt-email-sub').value.trim();
-      const body = document.getElementById('txt-email-body').value.trim();
-      if (!to) return '';
-      let s = 'mailto:' + to;
-      const params = [];
-      if (sub) params.push('subject=' + encodeURIComponent(sub));
-      if (body) params.push('body=' + encodeURIComponent(body));
-      if (params.length) s += '?' + params.join('&');
-      return s;
-    }
-    case 'phone': {
-      const p = document.getElementById('txt-phone').value.trim().replace(/\s/g,'');
-      return p ? 'tel:' + p : '';
-    }
-    case 'sms': {
-      const p = document.getElementById('txt-sms-phone').value.trim().replace(/\s/g,'');
-      const m = document.getElementById('txt-sms-msg').value.trim();
-      if (!p) return '';
-      return 'smsto:' + p + (m ? ':' + m : '');
-    }
-    case 'wifi': {
-      const ssid = document.getElementById('txt-wifi-ssid').value.trim();
-      const pass = document.getElementById('txt-wifi-pass').value;
-      const sec = document.getElementById('sel-wifi-sec').value;
-      const hidden = document.getElementById('sel-wifi-hidden').value;
-      if (!ssid) return '';
-      return `WIFI:T:${sec};S:${ssid};P:${pass};H:${hidden === 'true' ? 'true' : 'false'};;`;
-    }
-    case 'vcard': {
-      const first = document.getElementById('vc-first').value.trim();
-      const last = document.getElementById('vc-last').value.trim();
-      const phone = document.getElementById('vc-phone').value.trim();
-      const email = document.getElementById('vc-email').value.trim();
-      const org = document.getElementById('vc-org').value.trim();
-      const web = document.getElementById('vc-web').value.trim();
-      if (!first && !last) return '';
-      let v = 'BEGIN:VCARD\nVERSION:3.0\n';
-      v += `N:${last};${first};;;\n`;
-      v += `FN:${first} ${last}\n`;
-      if (phone) v += `TEL:${phone}\n`;
-      if (email) v += `EMAIL:${email}\n`;
-      if (org) v += `ORG:${org}\n`;
-      if (web) v += `URL:${web}\n`;
-      v += 'END:VCARD';
-      return v;
-    }
   }
   return '';
 }
 
 function getTypeLabel() {
-  const m = {text:'Text',url:'URL',email:'Email',phone:'Phone',sms:'SMS',wifi:'Wi-Fi',vcard:'vCard'};
+  const m = {text:'Text',url:'URL'};
   return m[currentType] || currentType;
 }
 
 function getContentPreview(content) {
-  if (currentType === 'wifi') return document.getElementById('txt-wifi-ssid').value.trim() || content.substring(0, 40);
-  if (currentType === 'vcard') {
-    const f = document.getElementById('vc-first').value.trim();
-    const l = document.getElementById('vc-last').value.trim();
-    return (f + ' ' + l).trim() || 'Contact';
+  if (currentType === 'text') {
+    const name = document.getElementById('txt-name').value.trim();
+    if (name) return name;
   }
   return content.length > 50 ? content.substring(0,47)+'…' : content;
 }
 
-// ---- Generate ----
-document.getElementById('btn-gen').addEventListener('click', generate);
+// ---- Centered content text shown under the QR ----
+function renderQRText(content) {
+  const el = document.getElementById('qr-text');
+  const lines = content.split('\n');
+  el.innerHTML = lines
+    .map((line, i) => `<div${i === 0 && currentType === 'text' ? ' class="qr-text-name"' : ''}>${escHtml(line)}</div>`)
+    .join('');
+  el.classList.remove('hidden');
+}
 
-function generate() {
+// ---- Generate ----
+document.getElementById('btn-gen').addEventListener('click', () => generate({ addHistory: true }));
+
+const scheduleGenerate = debounce(() => {
+  if (document.getElementById('chk-live').checked) generate({ addHistory: false, silent: true });
+}, 350);
+
+function generate(opts = {}) {
+  updateCapacity();
   const content = buildContent();
+  const wrap = document.getElementById('qr-canvas-wrap');
+
   if (!content) {
-    alert('Please fill in the required fields.');
+    if (!opts.silent) alert('Please fill in the required fields.');
+    wrap.classList.add('empty');
+    wrap.innerHTML = `<div id="qr-placeholder"><p>Your QR code will<br>appear here</p></div>`;
+    ['btn-png','btn-svg-dl','btn-copy'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    document.getElementById('qr-meta').classList.add('hidden');
+    document.getElementById('qr-text').classList.add('hidden');
     return;
   }
 
   const size = parseInt(sizeSlider.value);
-  const fg = '#000000';
-  const bg = '#ffffff';
+  const fg = fgPicker.value;
+  const bg = bgPicker.value;
+  let ec = currentEC;
+  if (logoImg && (ec === 'L' || ec === 'M')) ec = 'Q'; // boost redundancy so a logo doesn't break scanning
   const ecMap = { L: QRCode.CorrectLevel.L, M: QRCode.CorrectLevel.M, Q: QRCode.CorrectLevel.Q, H: QRCode.CorrectLevel.H };
 
-  const wrap = document.getElementById('qr-canvas-wrap');
   wrap.classList.remove('empty');
   wrap.innerHTML = '<canvas id="qr-canvas"></canvas>';
-  document.getElementById('qr-placeholder') && null;
 
   // Use QRCode.js to generate into a temp div, then extract canvas
   const tempDiv = document.createElement('div');
@@ -713,13 +816,13 @@ function generate() {
   document.body.appendChild(tempDiv);
 
   try {
-    const qr = new QRCode(tempDiv, {
+    new QRCode(tempDiv, {
       text: content,
       width: size,
       height: size,
       colorDark: fg,
       colorLight: bg,
-      correctLevel: ecMap[currentEC]
+      correctLevel: ecMap[ec]
     });
 
     setTimeout(() => {
@@ -730,20 +833,35 @@ function generate() {
         canvas.height = size;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(generated, 0, 0);
-        lastQRData = { content, size, fg, bg, ec: currentEC, type: currentType };
+
+        if (logoImg) {
+          const logoSize = Math.round(size * 0.22);
+          const pad = Math.round(logoSize * 0.16);
+          const cx = (size - logoSize) / 2;
+          const cy = (size - logoSize) / 2;
+          ctx.fillStyle = bg;
+          ctx.fillRect(cx - pad, cy - pad, logoSize + pad * 2, logoSize + pad * 2);
+          ctx.drawImage(logoImg, cx, cy, logoSize, logoSize);
+        }
+
+        lastQRData = { content, size, fg, bg, ec, type: currentType, hasLogo: !!logoImg };
 
         // Show download buttons
         ['btn-png','btn-svg-dl','btn-copy'].forEach(id => {
           document.getElementById(id).classList.remove('hidden');
         });
 
+        // Centered content text
+        renderQRText(content);
+
         // Meta
         const meta = document.getElementById('qr-meta');
         meta.classList.remove('hidden');
-        meta.innerHTML = `<strong>Type:</strong> ${getTypeLabel()} &nbsp;·&nbsp; <strong>Size:</strong> ${size}×${size}px &nbsp;·&nbsp; <strong>EC:</strong> ${currentEC} &nbsp;·&nbsp; <strong>Chars:</strong> ${content.length}`;
+        meta.innerHTML = `<strong>Type:</strong> ${getTypeLabel()} &nbsp;·&nbsp; <strong>Size:</strong> ${size}×${size}px &nbsp;·&nbsp; <strong>EC:</strong> ${ec}${ec !== currentEC ? ' (auto-boosted for logo)' : ''} &nbsp;·&nbsp; <strong>Chars:</strong> ${content.length}`;
 
-        // Add to history
-        addToHistory({ content, type: currentType, typeLabel: getTypeLabel(), preview: getContentPreview(content), dataUrl: canvas.toDataURL('image/png'), timestamp: Date.now() });
+        if (opts.addHistory) {
+          addToHistory({ content, type: currentType, typeLabel: getTypeLabel(), preview: getContentPreview(content), dataUrl: canvas.toDataURL('image/png'), size, timestamp: Date.now() });
+        }
       }
       document.body.removeChild(tempDiv);
     }, 200);
@@ -753,6 +871,10 @@ function generate() {
     wrap.innerHTML = `<div id="qr-placeholder"><p style="color:#f56565">Error: ${e.message || 'Failed to generate QR code. Data may be too long.'}</p></div>`;
   }
 }
+
+// ---- Live preview: wire every input to trigger a debounced regenerate ----
+document.querySelectorAll('#form-text input, #form-text textarea, #form-url input')
+  .forEach(el => el.addEventListener('input', () => { updateCapacity(); scheduleGenerate(); }));
 
 // ---- Download PNG ----
 document.getElementById('btn-png').addEventListener('click', () => {
@@ -864,6 +986,18 @@ function restoreFromHistory(i) {
   };
   document.getElementById('qr-meta').classList.remove('hidden');
   document.getElementById('qr-meta').innerHTML = `<strong>Type:</strong> ${item.typeLabel} &nbsp;·&nbsp; <strong>Content:</strong> ${escHtml(item.preview)}`;
+
+  // Centered content text
+  const textEl = document.getElementById('qr-text');
+  if (item.content) {
+    const wasText = item.type === 'text';
+    textEl.innerHTML = item.content.split('\n')
+      .map((line, idx) => `<div${idx === 0 && wasText ? ' class="qr-text-name"' : ''}>${escHtml(line)}</div>`)
+      .join('');
+    textEl.classList.remove('hidden');
+  } else {
+    textEl.classList.add('hidden');
+  }
 }
 
 function escHtml(s) {
@@ -899,6 +1033,7 @@ if ('serviceWorker' in navigator) {
 
 // Init
 renderHistory();
+updateCapacity();
 
 // Set logo
 document.getElementById('site-logo').src = LOGO_DATA_URL;
