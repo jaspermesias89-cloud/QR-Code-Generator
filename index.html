@@ -490,9 +490,15 @@
 
     <!-- Text -->
     <div id="form-text">
-      <div class="field">
-        <label>Name</label>
-        <input type="text" id="txt-name" placeholder="Full name">
+      <div class="row">
+        <div class="field">
+          <label>Bib No.</label>
+          <input type="text" id="txt-bib" placeholder="1024">
+        </div>
+        <div class="field">
+          <label>Name</label>
+          <input type="text" id="txt-name" placeholder="Full name">
+        </div>
       </div>
       <div class="field">
         <label>Time</label>
@@ -609,9 +615,13 @@
 
   <!-- History -->
   <div class="full-panel">
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; gap:8px; flex-wrap:wrap">
       <div class="panel-title" style="margin-bottom:0">History</div>
-      <button class="btn-dl" id="btn-clear-hist" style="width:auto;padding:3px 10px;font-size:0.68rem">Clear all</button>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <span id="bib-file-status" style="font-size:0.68rem;color:var(--muted)">0 records · not saved to file</span>
+        <button class="btn-dl" id="btn-save-file" style="width:auto;padding:3px 10px;font-size:0.68rem">Save to file…</button>
+        <button class="btn-dl" id="btn-clear-hist" style="width:auto;padding:3px 10px;font-size:0.68rem">Clear all</button>
+      </div>
     </div>
     <div id="history-list" class="history-list">
       <div class="empty-history">No QR codes generated yet.</div>
@@ -740,10 +750,16 @@ bindValidation('txt-url', 'field-url', URL_RE);
 function buildContent() {
   switch (currentType) {
     case 'text': {
+      const bibNo = document.getElementById('txt-bib').value.trim();
       const name = document.getElementById('txt-name').value.trim();
       const time = document.getElementById('txt-time').value.trim();
       const category = document.getElementById('txt-category').value.trim();
       const desc = document.getElementById('txt-description').value.trim();
+      // With a Bib No., encode a self-contained check-in token the scanner app reads
+      // (works offline). Without a bib, fall back to plain readable text.
+      if (bibNo) {
+        return 'ATND1|' + [bibNo, name, category, time, desc].map(encodeURIComponent).join('|');
+      }
       const lines = [];
       if (name) lines.push(name);
       if (time || category) lines.push([time, category].filter(Boolean).join(' - '));
@@ -769,11 +785,29 @@ function getContentPreview(content) {
 }
 
 // ---- Centered content text shown under the QR ----
+function decodeToken(content) {
+  if (typeof content !== 'string' || content.indexOf('ATND1|') !== 0) return null;
+  const p = content.split('|').slice(1).map(x => { try { return decodeURIComponent(x); } catch(e) { return x; } });
+  return { bibNo: p[0] || '', name: p[1] || '', category: p[2] || '', time: p[3] || '', description: p[4] || '' };
+}
+
 function renderQRText(content) {
   const el = document.getElementById('qr-text');
-  const lines = content.split('\n');
+  let lines;
+  const t = decodeToken(content);
+  if (t) {
+    lines = [];
+    if (t.name) lines.push(t.name);
+    const bl = [t.bibNo ? 'Bib ' + t.bibNo : '', t.category].filter(Boolean).join(' · ');
+    if (bl) lines.push(bl);
+    if (t.time) lines.push(t.time);
+    if (t.description) lines.push(t.description);
+    if (!lines.length && t.bibNo) lines.push('Bib ' + t.bibNo);
+  } else {
+    lines = content.split('\n');
+  }
   el.innerHTML = lines
-    .map((line, i) => `<div${i === 0 && currentType === 'text' ? ' class="qr-text-name"' : ''}>${escHtml(line)}</div>`)
+    .map((line, i) => `<div${i === 0 ? ' class="qr-text-name"' : ''}>${escHtml(line)}</div>`)
     .join('');
   el.classList.remove('hidden');
 }
@@ -854,13 +888,27 @@ function generate(opts = {}) {
         // Centered content text
         renderQRText(content);
 
+        // Bib No. / participant fields are saved as metadata only — NOT encoded in the QR.
+        const fields = currentType === 'text' ? {
+          bibNo: document.getElementById('txt-bib').value.trim(),
+          name: document.getElementById('txt-name').value.trim(),
+          category: document.getElementById('txt-category').value.trim(),
+          time: document.getElementById('txt-time').value.trim(),
+          description: document.getElementById('txt-description').value.trim()
+        } : { bibNo:'', name:'', category:'', time:'', description:'' };
+        const bibNo = fields.bibNo;
+
         // Meta
         const meta = document.getElementById('qr-meta');
         meta.classList.remove('hidden');
-        meta.innerHTML = `<strong>Type:</strong> ${getTypeLabel()} &nbsp;·&nbsp; <strong>Size:</strong> ${size}×${size}px &nbsp;·&nbsp; <strong>EC:</strong> ${ec}${ec !== currentEC ? ' (auto-boosted for logo)' : ''} &nbsp;·&nbsp; <strong>Chars:</strong> ${content.length}`;
+        meta.innerHTML = `<strong>Type:</strong> ${getTypeLabel()} &nbsp;·&nbsp; <strong>Size:</strong> ${size}×${size}px &nbsp;·&nbsp; <strong>EC:</strong> ${ec}${ec !== currentEC ? ' (auto-boosted for logo)' : ''} &nbsp;·&nbsp; <strong>Chars:</strong> ${content.length}${bibNo ? ' &nbsp;·&nbsp; <strong>Bib No.:</strong> ' + escHtml(bibNo) : ''}`;
 
         if (opts.addHistory) {
-          addToHistory({ content, type: currentType, typeLabel: getTypeLabel(), preview: getContentPreview(content), dataUrl: canvas.toDataURL('image/png'), size, timestamp: Date.now() });
+          addToHistory({ content, type: currentType, typeLabel: getTypeLabel(), preview: getContentPreview(content), dataUrl: canvas.toDataURL('image/png'), size, timestamp: Date.now(), bibNo });
+          // Persist the participant record (Bib No. / Name / Category / …) to the file store.
+          if (currentType === 'text' && (fields.bibNo || fields.name)) {
+            saveBibRecord({ ...fields, timestamp: Date.now() });
+          }
         }
       }
       document.body.removeChild(tempDiv);
@@ -942,7 +990,7 @@ function renderHistory() {
         <img src="${item.dataUrl}" width="36" height="36" style="display:block">
       </div>
       <div class="history-text">
-        <div class="history-label">${escHtml(item.preview)}</div>
+        <div class="history-label">${item.bibNo ? '#' + escHtml(item.bibNo) + ' · ' : ''}${escHtml(item.preview)}</div>
         <div class="history-type">${item.typeLabel} &nbsp;·&nbsp; ${new Date(item.timestamp).toLocaleTimeString()}</div>
       </div>
       <button class="history-del" data-del="${i}" title="Remove">×</button>
@@ -987,16 +1035,11 @@ function restoreFromHistory(i) {
   document.getElementById('qr-meta').classList.remove('hidden');
   document.getElementById('qr-meta').innerHTML = `<strong>Type:</strong> ${item.typeLabel} &nbsp;·&nbsp; <strong>Content:</strong> ${escHtml(item.preview)}`;
 
-  // Centered content text
-  const textEl = document.getElementById('qr-text');
+  // Centered content text (token-aware so check-in codes show friendly text)
   if (item.content) {
-    const wasText = item.type === 'text';
-    textEl.innerHTML = item.content.split('\n')
-      .map((line, idx) => `<div${idx === 0 && wasText ? ' class="qr-text-name"' : ''}>${escHtml(line)}</div>`)
-      .join('');
-    textEl.classList.remove('hidden');
+    renderQRText(item.content);
   } else {
-    textEl.classList.add('hidden');
+    document.getElementById('qr-text').classList.add('hidden');
   }
 }
 
@@ -1011,6 +1054,131 @@ document.getElementById('btn-clear-hist').addEventListener('click', () => {
     renderHistory();
   }
 });
+
+// ---- Persistent participant records saved to a CSV file on disk ----
+// (kept separate from the 20-item visual history, and uncapped)
+let bibRecords = JSON.parse(localStorage.getItem('bibRecords') || '[]');
+let bibFileHandle = null;
+
+function csvEscape(v) {
+  v = (v == null ? '' : String(v));
+  return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+
+function bibRecordsToCSV(rows) {
+  const header = ['Bib No.', 'Name', 'Category', 'Time', 'Description', 'Saved At'];
+  const lines = [header.map(csvEscape).join(',')];
+  for (const r of rows) {
+    lines.push([
+      r.bibNo, r.name, r.category, r.time, r.description,
+      r.timestamp ? new Date(r.timestamp).toLocaleString() : ''
+    ].map(csvEscape).join(','));
+  }
+  return lines.join('\r\n') + '\r\n';
+}
+
+// Minimal RFC-4180-ish CSV parser, used to import an existing file so we append instead of wiping it.
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = '', inQ = false, i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+        inQ = false; i++; continue;
+      }
+      field += c; i++; continue;
+    }
+    if (c === '"') { inQ = true; i++; continue; }
+    if (c === ',') { row.push(field); field = ''; i++; continue; }
+    if (c === '\r') { i++; continue; }
+    if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+    field += c; i++;
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+function bibRecordsFromCSV(text) {
+  const rows = parseCSV(text).filter(r => r.some(c => c.trim() !== ''));
+  if (!rows.length) return [];
+  const start = rows[0].map(c => c.toLowerCase().trim()).includes('bib no.') ? 1 : 0;
+  return rows.slice(start).map(r => ({
+    bibNo: r[0] || '', name: r[1] || '', category: r[2] || '',
+    time: r[3] || '', description: r[4] || '',
+    timestamp: (r[5] && Date.parse(r[5])) || Date.now()
+  }));
+}
+
+async function writeBibFile() {
+  if (!bibFileHandle) return;
+  try {
+    if (bibFileHandle.queryPermission) {
+      let p = await bibFileHandle.queryPermission({ mode: 'readwrite' });
+      if (p !== 'granted') p = await bibFileHandle.requestPermission({ mode: 'readwrite' });
+      if (p !== 'granted') return;
+    }
+    const writable = await bibFileHandle.createWritable();
+    await writable.write(bibRecordsToCSV(bibRecords));
+    await writable.close();
+  } catch (e) {
+    console.warn('Could not write records file:', e);
+  }
+}
+
+function saveBibRecord(rec) {
+  bibRecords.push(rec);
+  localStorage.setItem('bibRecords', JSON.stringify(bibRecords));
+  updateFileStatus();
+  writeBibFile();
+}
+
+function updateFileStatus() {
+  const el = document.getElementById('bib-file-status');
+  if (!el) return;
+  const n = bibRecords.length;
+  const plural = n === 1 ? '' : 's';
+  if (bibFileHandle) {
+    el.textContent = `Saving to ${bibFileHandle.name} · ${n} record${plural}`;
+    el.style.color = '#16a34a';
+  } else {
+    el.textContent = `${n} record${plural} · not saved to file`;
+    el.style.color = 'var(--muted)';
+  }
+}
+
+async function chooseBibFile() {
+  if (!window.showSaveFilePicker) {
+    alert('Saving to a file requires Chrome or Edge (File System Access API). Your records are still kept in this browser.');
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: 'bib-records.csv',
+      types: [{ description: 'CSV file', accept: { 'text/csv': ['.csv'] } }]
+    });
+    bibFileHandle = handle;
+    // If the chosen file already has records, merge them in (dedupe identical rows) so we append, not overwrite.
+    try {
+      const existing = await (await handle.getFile()).text();
+      const parsed = bibRecordsFromCSV(existing);
+      if (parsed.length) {
+        const key = r => [r.bibNo, r.name, r.category, r.time, r.description].join('¦');
+        const seen = new Set(parsed.map(key));
+        const extras = bibRecords.filter(r => !seen.has(key(r)));
+        bibRecords = parsed.concat(extras);
+        localStorage.setItem('bibRecords', JSON.stringify(bibRecords));
+      }
+    } catch (e) { /* new/empty file */ }
+    await writeBibFile();
+    updateFileStatus();
+  } catch (e) {
+    // user cancelled the picker
+  }
+}
+
+document.getElementById('btn-save-file').addEventListener('click', chooseBibFile);
 
 // ---- Service Worker for full offline (cache the QRCode lib) ----
 if ('serviceWorker' in navigator) {
@@ -1034,6 +1202,7 @@ if ('serviceWorker' in navigator) {
 // Init
 renderHistory();
 updateCapacity();
+updateFileStatus();
 
 // Set logo
 document.getElementById('site-logo').src = LOGO_DATA_URL;
