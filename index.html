@@ -489,15 +489,9 @@
 
     <!-- Text -->
     <div id="form-text">
-      <div class="row">
-        <div class="field">
-          <label>Bib No.</label>
-          <input type="text" id="txt-bib" placeholder="1024">
-        </div>
-        <div class="field">
-          <label>Name</label>
-          <input type="text" id="txt-name" placeholder="Full name">
-        </div>
+      <div class="field">
+        <label>Name</label>
+        <input type="text" id="txt-name" placeholder="Full name">
       </div>
       <div class="field">
         <label>Time</label>
@@ -749,7 +743,7 @@ bindValidation('txt-url', 'field-url', URL_RE);
 function buildContent() {
   switch (currentType) {
     case 'text': {
-      const bibNo = document.getElementById('txt-bib').value.trim();
+      const bibNo = (document.getElementById('txt-bib')?.value || '').trim();
       const name = document.getElementById('txt-name').value.trim();
       const time = document.getElementById('txt-time').value.trim();
       const category = document.getElementById('txt-category').value.trim();
@@ -889,7 +883,7 @@ function generate(opts = {}) {
 
         // Bib No. / participant fields are saved as metadata only — NOT encoded in the QR.
         const fields = currentType === 'text' ? {
-          bibNo: document.getElementById('txt-bib').value.trim(),
+          bibNo: (document.getElementById('txt-bib')?.value || '').trim(),
           name: document.getElementById('txt-name').value.trim(),
           category: document.getElementById('txt-category').value.trim(),
           time: document.getElementById('txt-time').value.trim(),
