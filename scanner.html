@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1115">
+<title>Check-in Scanner</title>
+<style>
+  :root {
+    --bg:#0f1115; --panel:#181b22; --border:#2a2f3a; --text:#e8eaed; --muted:#9aa0aa;
+    --accent:#3b82f6; --ok:#16a34a; --warn:#f59e0b; --err:#ef4444;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:var(--bg); color:var(--text); padding:12px; max-width:560px; margin:0 auto;
+  }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  h1 { font-size:1.1rem; margin:0; }
+  .pill { font-size:0.7rem; padding:3px 9px; border-radius:999px; font-weight:600; }
+  .pill.online { background:rgba(22,163,74,.15); color:#4ade80; }
+  .pill.offline { background:rgba(239,68,68,.15); color:#f87171; }
+  button {
+    font:inherit; border:none; border-radius:10px; padding:11px 14px; font-weight:600;
+    cursor:pointer; color:#fff; background:var(--accent);
+  }
+  button.secondary { background:var(--panel); color:var(--text); border:1px solid var(--border); }
+  button:disabled { opacity:.5; }
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; }
+  #video-wrap { position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:1/1; }
+  video { width:100%; height:100%; object-fit:cover; display:block; }
+  #reticle {
+    position:absolute; inset:16% 16%; border:3px solid rgba(255,255,255,.85); border-radius:16px;
+    box-shadow:0 0 0 100vmax rgba(0,0,0,.35); pointer-events:none;
+  }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .stat-row { display:flex; gap:8px; margin:12px 0; }
+  .stat { flex:1; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px; text-align:center; }
+  .stat b { display:block; font-size:1.4rem; }
+  .stat span { font-size:0.66rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #banner {
+    text-align:center; padding:16px; border-radius:14px; margin-bottom:12px; font-weight:700; font-size:1.15rem;
+    display:none;
+  }
+  #banner.show { display:block; animation:pop .18s ease; }
+  #banner.ok { background:rgba(22,163,74,.18); color:#4ade80; border:1px solid rgba(22,163,74,.4); }
+  #banner.dup { background:rgba(245,158,11,.18); color:#fbbf24; border:1px solid rgba(245,158,11,.4); }
+  #banner.bad { background:rgba(239,68,68,.18); color:#f87171; border:1px solid rgba(239,68,68,.4); }
+  #banner small { display:block; font-weight:500; font-size:0.8rem; opacity:.85; margin-top:2px; }
+  @keyframes pop { from { transform:scale(.94); } to { transform:scale(1); } }
+  label { display:block; font-size:0.72rem; color:var(--muted); margin:8px 0 4px; }
+  input {
+    width:100%; padding:10px; border-radius:9px; border:1px solid var(--border);
+    background:#0f1115; color:var(--text); font:inherit;
+  }
+  .list-item { display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px solid var(--border); font-size:0.85rem; }
+  .list-item:last-child { border-bottom:none; }
+  .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+  .dot.synced { background:var(--ok); } .dot.queued { background:var(--warn); }
+  .dot.duplicate { background:#fbbf24; } .dot.error { background:var(--err); }
+  .li-main { flex:1; min-width:0; }
+  .li-main b { font-weight:600; } .li-sub { color:var(--muted); font-size:0.72rem; }
+  .li-status { font-size:0.66rem; color:var(--muted); text-transform:uppercase; }
+  .muted { color:var(--muted); font-size:0.8rem; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Check-in Scanner</h1>
+  <span class="pill offline" id="net-pill">offline</span>
+</header>
+
+<div id="banner"></div>
+
+<div class="panel">
+  <div id="video-wrap">
+    <video id="video" playsinline muted></video>
+    <div id="reticle"></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button id="btn-start">Start camera</button>
+    <button id="btn-stop" class="secondary hidden">Stop</button>
+  </div>
+  <p class="muted" id="cam-hint" style="margin:10px 0 0">Point the camera at a customer's QR code.</p>
+</div>
+
+<div class="stat-row">
+  <div class="stat"><b id="stat-total">0</b><span>Checked in</span></div>
+  <div class="stat"><b id="stat-queued">0</b><span>Waiting to sync</span></div>
+</div>
+
+<div class="row" style="margin-bottom:12px">
+  <button id="btn-sync" class="secondary">Sync now</button>
+  <button id="btn-settings" class="secondary">Settings</button>
+</div>
+
+<div class="panel hidden" id="settings">
+  <label>Google Apps Script Web App URL (ends in /exec)</label>
+  <input id="cfg-url" placeholder="https://script.google.com/macros/s/.../exec">
+  <label>Shared secret (must match the SECRET in Code.gs)</label>
+  <input id="cfg-secret" placeholder="your-private-phrase">
+  <div class="row" style="margin-top:12px">
+    <button id="btn-save-cfg">Save</button>
+    <button id="btn-close-cfg" class="secondary">Close</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <b style="font-size:0.9rem">Recent scans</b>
+    <button id="btn-clear" class="secondary" style="padding:4px 10px;font-size:0.72rem">Clear</button>
+  </div>
+  <div id="recent"><p class="muted">No scans yet.</p></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+// ---------- Config & state ----------
+const LS = { cfg:'scanCfg', queue:'scanQueue', device:'scanDevice' };
+let cfg = JSON.parse(localStorage.getItem(LS.cfg) || '{}');
+let queue = JSON.parse(localStorage.getItem(LS.queue) || '[]');
+let deviceId = localStorage.getItem(LS.device);
+if (!deviceId) { deviceId = 'dev-' + Math.random().toString(36).slice(2, 8); localStorage.setItem(LS.device, deviceId); }
+
+function saveQueue() { localStorage.setItem(LS.queue, JSON.stringify(queue)); render(); }
+function uid() { return (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2)); }
+
+// ---------- Token parsing (matches the generator's ATND1 format) ----------
+function parseToken(text) {
+  if (typeof text !== 'string' || text.indexOf('ATND1|') !== 0) return null;
+  const p = text.split('|').slice(1).map(x => { try { return decodeURIComponent(x); } catch(e) { return x; } });
+  const bib = (p[0] || '').trim();
+  if (!bib) return null;
+  return { bib: bib, name: p[1] || '', category: p[2] || '' };
+}
+
+// ---------- Feedback ----------
+let audioCtx;
+function beep(freq, dur) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+function vibrate(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+function showBanner(kind, title, sub) {
+  const b = document.getElementById('banner');
+  b.className = 'show ' + kind;
+  b.innerHTML = title + (sub ? '<small>' + sub + '</small>' : '');
+  clearTimeout(showBanner._t);
+  showBanner._t = setTimeout(() => b.className = '', 2200);
+}
+
+// ---------- Handle a scan ----------
+let lastRaw = '', lastRawAt = 0;
+function onDetected(raw) {
+  const now = Date.now();
+  if (raw === lastRaw && now - lastRawAt < 2500) return; // debounce same code across frames
+  lastRaw = raw; lastRawAt = now;
+
+  const rec = parseToken(raw);
+  if (!rec) {
+    beep(220, 0.18); vibrate(120);
+    showBanner('bad', 'Not a check-in code', 'This QR is not a valid participant code.');
+    return;
+  }
+  // Local duplicate (already scanned on this device)
+  const existing = queue.find(q => q.bib === rec.bib);
+  if (existing) {
+    beep(440, 0.12); vibrate(60);
+    showBanner('dup', 'Already scanned', 'Bib ' + rec.bib + (rec.name ? ' · ' + rec.name : ''));
+    return;
+  }
+  queue.push({
+    id: uid(), bib: rec.bib, name: rec.name, category: rec.category,
+    scannedAt: now, device: deviceId, status: 'queued'
+  });
+  beep(880, 0.12); vibrate(40);
+  showBanner('ok', 'Checked in', 'Bib ' + rec.bib + (rec.name ? ' · ' + rec.name : ''));
+  saveQueue();
+  sync();
+}
+
+// ---------- Camera + detection ----------
+let stream = null, scanning = false, detector = null, rafId = null, offCanvas = null;
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  } catch (e) {
+    document.getElementById('cam-hint').textContent = 'Camera unavailable: ' + e.message + '. Use HTTPS (hosted) or a supported browser.';
+    return;
+  }
+  const video = document.getElementById('video');
+  video.srcObject = stream;
+  await video.play();
+  scanning = true;
+  document.getElementById('btn-start').classList.add('hidden');
+  document.getElementById('btn-stop').classList.remove('hidden');
+
+  if ('BarcodeDetector' in window) {
+    try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch(e) { detector = null; }
+  }
+  offCanvas = document.createElement('canvas');
+  loop();
+}
+function stopCamera() {
+  scanning = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  document.getElementById('btn-start').classList.remove('hidden');
+  document.getElementById('btn-stop').classList.add('hidden');
+}
+async function loop() {
+  if (!scanning) return;
+  const video = document.getElementById('video');
+  try {
+    if (detector) {
+      const codes = await detector.detect(video);
+      if (codes.length) onDetected(codes[0].rawValue);
+    } else if (window.jsQR && video.videoWidth) {
+      const w = video.videoWidth, h = video.videoHeight;
+      offCanvas.width = w; offCanvas.height = h;
+      const ctx = offCanvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+      const img = ctx.getImageData(0, 0, w, h);
+      const code = window.jsQR(img.data, w, h);
+      if (code) onDetected(code.data);
+    }
+  } catch (e) {}
+  rafId = requestAnimationFrame(loop);
+}
+
+// ---------- Sync to Google Sheets (via Apps Script) ----------
+let syncing = false;
+async function sync() {
+  if (syncing || !navigator.onLine || !cfg.url) return;
+  const pending = queue.filter(q => q.status === 'queued' || q.status === 'error');
+  if (!pending.length) return;
+  syncing = true;
+  try {
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // text/plain avoids a CORS preflight
+      body: JSON.stringify({ secret: cfg.secret || '', scans: pending.map(q => ({
+        id: q.id, bib: q.bib, name: q.name, category: q.category, scannedAt: q.scannedAt, device: q.device
+      })) })
+    });
+    const data = await res.json();
+    if (data.ok && data.results) {
+      const byId = {};
+      data.results.forEach(r => { byId[r.id] = r; });
+      queue.forEach(q => {
+        const r = byId[q.id];
+        if (!r) return;
+        if (r.status === 'ok') q.status = 'synced';
+        else if (r.status === 'duplicate') q.status = 'duplicate';
+        else q.status = 'error';
+      });
+      saveQueue();
+    } else if (data.error) {
+      pending.forEach(q => q.status = 'error');
+      saveQueue();
+    }
+  } catch (e) {
+    // stay queued; will retry on next online/interval
+  } finally {
+    syncing = false;
+  }
+}
+
+// ---------- Rendering ----------
+function render() {
+  const synced = queue.filter(q => q.status === 'synced' || q.status === 'duplicate').length;
+  const waiting = queue.filter(q => q.status === 'queued' || q.status === 'error').length;
+  document.getElementById('stat-total').textContent = synced;
+  document.getElementById('stat-queued').textContent = waiting;
+
+  const recent = document.getElementById('recent');
+  if (!queue.length) { recent.innerHTML = '<p class="muted">No scans yet.</p>'; return; }
+  const items = queue.slice().reverse().slice(0, 40);
+  recent.innerHTML = items.map(q => `
+    <div class="list-item">
+      <span class="dot ${q.status}"></span>
+      <div class="li-main">
+        <b>Bib ${esc(q.bib)}</b>${q.name ? ' · ' + esc(q.name) : ''}
+        <div class="li-sub">${q.category ? esc(q.category) + ' · ' : ''}${new Date(q.scannedAt).toLocaleTimeString()}</div>
+      </div>
+      <span class="li-status">${q.status === 'synced' ? 'saved' : q.status}</span>
+    </div>`).join('');
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function updateNet() {
+  const pill = document.getElementById('net-pill');
+  const on = navigator.onLine;
+  pill.className = 'pill ' + (on ? 'online' : 'offline');
+  pill.textContent = on ? 'online' : 'offline';
+  if (on) sync();
+}
+
+// ---------- Wire up ----------
+document.getElementById('btn-start').onclick = startCamera;
+document.getElementById('btn-stop').onclick = stopCamera;
+document.getElementById('btn-sync').onclick = sync;
+document.getElementById('btn-clear').onclick = () => {
+  if (confirm('Clear the on-screen scan list on this device? (The Google Sheet keeps all records.)')) {
+    queue = queue.filter(q => q.status === 'queued' || q.status === 'error'); // keep unsynced
+    saveQueue();
+  }
+};
+document.getElementById('btn-settings').onclick = () => document.getElementById('settings').classList.toggle('hidden');
+document.getElementById('btn-close-cfg').onclick = () => document.getElementById('settings').classList.add('hidden');
+document.getElementById('btn-save-cfg').onclick = () => {
+  cfg.url = document.getElementById('cfg-url').value.trim();
+  cfg.secret = document.getElementById('cfg-secret').value.trim();
+  localStorage.setItem(LS.cfg, JSON.stringify(cfg));
+  document.getElementById('settings').classList.add('hidden');
+  sync();
+};
+
+window.addEventListener('online', updateNet);
+window.addEventListener('offline', updateNet);
+setInterval(sync, 15000); // periodic retry for spotty connections
+
+// Init
+document.getElementById('cfg-url').value = cfg.url || '';
+document.getElementById('cfg-secret').value = cfg.secret || '';
+if (!cfg.url) document.getElementById('settings').classList.remove('hidden');
+render();
+updateNet();
+
+// Offline caching when hosted over HTTPS (GitHub Pages etc.)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
