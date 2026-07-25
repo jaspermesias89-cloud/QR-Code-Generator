@@ -749,19 +749,16 @@ bindValidation('txt-url', 'field-url', URL_RE);
 function buildContent() {
   switch (currentType) {
     case 'text': {
-      const bibNo = document.getElementById('txt-bib').value.trim();
       const name = document.getElementById('txt-name').value.trim();
       const time = document.getElementById('txt-time').value.trim();
       const category = document.getElementById('txt-category').value.trim();
       const desc = document.getElementById('txt-description').value.trim();
-      // With a Bib No., encode a self-contained check-in token the scanner app reads
-      // (works offline). Without a bib, fall back to plain readable text.
-      if (bibNo) {
-        return 'ATND1|' + [bibNo, name, category, time, desc].map(encodeURIComponent).join('|');
-      }
+      // Encode plain readable text: one field per line, so a scan shows the same
+      // lines rendered under the QR. The Bib No. is metadata only — never encoded.
       const lines = [];
       if (name) lines.push(name);
-      if (time || category) lines.push([time, category].filter(Boolean).join(' - '));
+      if (category) lines.push(category);
+      if (time) lines.push(time);
       if (desc) lines.push(desc);
       return lines.join('\n');
     }
@@ -797,11 +794,9 @@ function renderQRText(content) {
   if (t) {
     lines = [];
     if (t.name) lines.push(t.name);
-    const bl = [t.bibNo ? 'Bib ' + t.bibNo : '', t.category].filter(Boolean).join(' · ');
-    if (bl) lines.push(bl);
+    if (t.category) lines.push(t.category);
     if (t.time) lines.push(t.time);
     if (t.description) lines.push(t.description);
-    if (!lines.length && t.bibNo) lines.push('Bib ' + t.bibNo);
   } else {
     lines = content.split('\n');
   }
