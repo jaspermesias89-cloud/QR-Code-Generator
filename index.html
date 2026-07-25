@@ -755,12 +755,14 @@ function buildContent() {
       const desc = document.getElementById('txt-description').value.trim();
       // Encode plain readable text: one field per line, so a scan shows the same
       // lines rendered under the QR. The Bib No. is metadata only — never encoded.
+      // CRLF, not bare LF: keyboard-wedge scanners (e.g. WOSO B2D-21) emit Enter
+      // for CR (0x0D) but commonly swallow a lone LF, joining every field onto one line.
       const lines = [];
       if (name) lines.push(name);
       if (category) lines.push(category);
       if (time) lines.push(time);
       if (desc) lines.push(desc);
-      return lines.join('\n');
+      return lines.join('\r\n');
     }
     case 'url': return document.getElementById('txt-url').value.trim();
   }
@@ -798,7 +800,7 @@ function renderQRText(content) {
     if (t.time) lines.push(t.time);
     if (t.description) lines.push(t.description);
   } else {
-    lines = content.split('\n');
+    lines = content.split(/\r\n|\r|\n/);
   }
   el.innerHTML = lines
     .map((line, i) => `<div${i === 0 ? ' class="qr-text-name"' : ''}>${escHtml(line)}</div>`)
